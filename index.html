@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>危险关系模拟器</title>
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --surface: #1a1a1a;
+    --surface2: #222;
+    --border: #2a2a2a;
+    --text: #ccc;
+    --text-dim: #888;
+    --accent: #c84b4b;
+    --accent2: #d4785c;
+    --gold: #b8944b;
+    --green: #5a8a6a;
+    --blue: #5a7a9a;
+    --pink: #b85a7a;
+    --danger: #d44040;
+    --warning: #c89030;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Georgia', 'Noto Serif SC', 'SimSun', serif;
+    line-height: 1.8;
+    min-height: 100vh;
+  }
+  ::-webkit-scrollbar { width:6px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+  /* ── Layout ── */
+  .app { max-width:820px; margin:0 auto; padding:20px; }
+  .header {
+    text-align:center; padding:40px 20px 30px;
+    border-bottom:1px solid var(--border); margin-bottom:30px;
+  }
+  .header h1 { font-size:2em; letter-spacing:4px; color:#e0c0a0; font-weight:normal; }
+  .header .sub { color:var(--text-dim); font-size:.9em; margin-top:8px; letter-spacing:2px; }
+
+  /* ── Warning ── */
+  .warning {
+    background:#1a0a0a; border:1px solid #3a1010; border-radius:8px;
+    padding:16px 20px; margin-bottom:24px; color:#c88080; font-size:.9em; text-align:center;
+  }
+
+  /* ── Screens ── */
+  .screen { display:none; }
+  .screen.active { display:block; animation: fadeIn .4s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:translateY(0);} }
+
+  /* ── Cards ── */
+  .card {
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:24px; margin-bottom:20px;
+  }
+  .card h3 { color:#d0b890; font-weight:normal; font-size:1.15em; margin-bottom:16px; letter-spacing:2px; }
+  .card h2 { color:#e0c0a0; font-weight:normal; font-size:1.3em; margin-bottom:6px; }
+
+  /* ── Option Grid ── */
+  .options { display:grid; gap:10px; }
+  .options.cols2 { grid-template-columns:1fr 1fr; }
+  .options.cols3 { grid-template-columns:1fr 1fr 1fr; }
+  .opt-btn {
+    background:var(--surface2); border:1px solid var(--border); border-radius:8px;
+    padding:14px 16px; color:var(--text); cursor:pointer; text-align:left;
+    font-family:inherit; font-size:.95em; transition:all .2s;
+    display:flex; flex-direction:column; gap:4px;
+  }
+  .opt-btn:hover { border-color:var(--accent2); background:#282020; }
+  .opt-btn.selected { border-color:var(--accent); background:#2a1515; }
+  .opt-btn .label { font-weight:bold; color:#d0b890; }
+  .opt-btn .desc { font-size:.8em; color:var(--text-dim); }
+  .opt-btn.disabled { opacity:.4; pointer-events:none; }
+
+  /* ── Buttons ── */
+  .btn {
+    display:inline-block; padding:12px 28px; border-radius:8px; border:1px solid var(--accent2);
+    background:transparent; color:var(--accent2); cursor:pointer; font-family:inherit;
+    font-size:.95em; letter-spacing:1px; transition:all .2s;
+  }
+  .btn:hover { background:#2a1515; }
+  .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .btn.primary:hover { background:#b33a3a; }
+  .btn-row { display:flex; gap:12px; margin-top:20px; flex-wrap:wrap; justify-content:center; }
+
+  /* ── Stats Dashboard ── */
+  .dashboard { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:24px; }
+  .stat-group { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:18px; }
+  .stat-group h4 { color:#b09068; font-weight:normal; font-size:.9em; margin-bottom:12px; letter-spacing:2px; text-align:center; }
+  .stat-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:.85em; }
+  .stat-row .name { color:var(--text-dim); }
+  .stat-row .val { font-weight:bold; }
+  .stat-bar { height:4px; background:var(--border); border-radius:2px; margin-top:2px; }
+  .stat-bar .fill { height:100%; border-radius:2px; transition:width .5s; }
+  .fill.love { background:var(--pink); }
+  .fill.trust { background:var(--blue); }
+  .fill.intimacy { background:var(--accent2); }
+  .fill.suspicion { background:var(--warning); }
+  .fill.disappoint { background:var(--danger); }
+  .fill.desire { background:var(--accent); }
+  .fill.guilt { background:#8040a0; }
+  .fill.stress { background:#c06030; }
+
+  /* ── Narrative ── */
+  .narrative {
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:28px 32px; margin-bottom:20px; font-size:1.05em; line-height:2;
+    white-space:pre-wrap;
+  }
+  .narrative .stage-tag {
+    display:inline-block; background:#2a1515; color:var(--accent); padding:2px 10px;
+    border-radius:4px; font-size:.75em; letter-spacing:2px; margin-bottom:12px;
+  }
+  .divider { text-align:center; color:var(--border); margin:20px 0; letter-spacing:8px; }
+
+  /* ── Choice Panel ── */
+  .choice-panel .opt-btn { text-align:left; padding:14px 18px; }
+  .choice-panel .opt-btn .key { color:var(--accent); margin-right:8px; }
+
+  /* ── Social ── */
+  .social-post {
+    background:var(--surface2); border-left:3px solid var(--accent2); border-radius:0 8px 8px 0;
+    padding:16px 20px; margin-bottom:16px;
+  }
+  .social-post .author { color:#c0a070; font-weight:bold; margin-bottom:4px; }
+  .social-post .time { color:var(--text-dim); font-size:.75em; }
+  .social-post .content { margin:8px 0; }
+  .social-post .meta { color:var(--text-dim); font-size:.8em; }
+  .social-post .reactions { display:flex; gap:16px; margin-top:8px; font-size:.8em; }
+  .chat-msg {
+    background:var(--surface2); border-radius:8px; padding:12px 16px; margin-bottom:8px;
+    max-width:80%;
+  }
+  .chat-msg.from-other { margin-right:auto; }
+  .chat-msg.from-you { margin-left:auto; background:#1a2820; }
+  .chat-msg .sender { color:var(--accent2); font-size:.8em; }
+  .chat-msg .time { color:var(--text-dim); font-size:.7em; float:right; }
+
+  /* ── Event Log ── */
+  .event-log { max-height:300px; overflow-y:auto; }
+  .event-item { padding:8px 0; border-bottom:1px solid var(--border); font-size:.85em; color:var(--text-dim); }
+  .event-item .week { color:var(--accent); margin-right:8px; }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    display:none; position:fixed; top:0;left:0;width:100%;height:100%;
+    background:rgba(0,0,0,.7); z-index:100; justify-content:center; align-items:center;
+  }
+  .modal-overlay.show { display:flex; }
+  .modal {
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:28px; max-width:500px; width:90%; max-height:80vh; overflow-y:auto;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width:700px) {
+    .dashboard { grid-template-columns:1fr; }
+    .options.cols2,.options.cols3 { grid-template-columns:1fr; }
+    .app { padding:12px; }
+  }
+
+  /* ── Custom input ── */
+  .custom-input {
+    background:var(--bg); border:1px solid var(--border); border-radius:8px;
+    padding:10px 14px; color:var(--text); width:100%; font-family:inherit;
+    font-size:.9em; margin-top:8px;
+  }
+  .custom-input:focus { outline:none; border-color:var(--accent2); }
+
+  /* ── Progress indicator ── */
+  .progress-steps {
+    display:flex; justify-content:center; gap:8px; margin-bottom:24px;
+  }
+  .progress-dot {
+    width:10px;height:10px;border-radius:50%;background:var(--border);
+  }
+  .progress-dot.done { background:var(--accent2); }
+  .progress-dot.current { background:var(--accent); box-shadow:0 0 8px var(--accent); }
+
+  /* ── Ending screen ── */
+  .ending-screen { text-align:center; padding:40px 20px; }
+  .ending-screen h2 { font-size:2em; color:#e0c0a0; letter-spacing:4px; margin-bottom:20px; }
+  .ending-screen .epilogue { font-size:1.1em; line-height:2; margin-bottom:30px; }
+
+  /* ── Custom Prompt Modal ── */
+  .prompt-overlay {
+    display:none; position:fixed; top:0;left:0;width:100%;height:100%;
+    background:rgba(0,0,0,.75); z-index:200; justify-content:center; align-items:center;
+  }
+  .prompt-overlay.show { display:flex; }
+  .prompt-box {
+    background:var(--surface); border:1px solid var(--accent2); border-radius:12px;
+    padding:24px; max-width:420px; width:90%;
+  }
+  .prompt-box h4 { color:#d0b890; font-weight:normal; margin-bottom:8px; }
+  .prompt-box input {
+    width:100%; padding:12px 14px; border-radius:8px;
+    background:var(--bg); border:1px solid var(--border); color:var(--text);
+    font-family:inherit; font-size:1em; margin:12px 0;
+  }
+  .prompt-box input:focus { outline:none; border-color:var(--accent2); }
+  .prompt-box .btn-row { justify-content:flex-end; }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- ═══════════ HEADER ═══════════ -->
+  <div class="header">
+    <h1>危 险 关 系 模 拟 器</h1>
+    <div class="sub">忠诚 · 欲望 · 谎言 · 选择</div>
+  </div>
+
+  <!-- ═══════════ CONTENT WARNING ═══════════ -->
+  <div class="warning" id="contentWarning" style="display:none">
+    ⚠️ 本模拟器包含出轨、欺骗、情感伤害等内容，仅供成人娱乐与心理探讨。<br>
+    所有角色默认成年，故事发生在现代都市。
+  </div>
+
+  <!-- ═══════════ SCREENS ═══════════ -->
+
+  <!-- SETUP SCREENS -->
+  <div class="screen active" id="screen-setup1"></div>
+  <div class="screen" id="screen-setup2"></div>
+  <div class="screen" id="screen-setup3"></div>
+  <div class="screen" id="screen-setup4"></div>
+  <div class="screen" id="screen-setup5"></div>
+
+  <!-- INTRO SCREEN -->
+  <div class="screen" id="screen-intro"></div>
+
+  <!-- GAME SCREEN -->
+  <div class="screen" id="screen-game"></div>
+
+  <!-- ENDING SCREEN -->
+  <div class="screen" id="screen-ending"></div>
+
+</div>
+
+<!-- Custom Prompt Modal -->
+<div class="prompt-overlay" id="prompt-overlay">
+  <div class="prompt-box">
+    <h4 id="prompt-label">请输入</h4>
+    <input type="text" id="prompt-input" placeholder="" autocomplete="off">
+    <div class="btn-row">
+      <button class="btn" onclick="cancelPrompt()">取消</button>
+      <button class="btn primary" onclick="submitPrompt()">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- Save/Load Modal -->
+<div class="modal-overlay" id="modal-save">
+  <div class="modal">
+    <h3 style="color:#d0b890;margin-bottom:16px">存档 / 读档</h3>
+    <div id="saveSlots"></div>
+    <button class="btn" onclick="closeModal('modal-save')" style="margin-top:12px;width:100%">关闭</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════
+const STATE = {
+  setup: { step:1, career:'', relation:'', dangerObj:'', style:'', intimacyLevel:'' },
+  // Character profiles
+  playerCareer: '', playerAge: '', playerPersonality: '', playerEconomy: '',
+  partnerName: '', partnerGender: '', partnerPersonality: '',
+  dangerName: '', dangerGender: '', dangerPersonality: '', dangerRelation: '',
+  // Stats
+  stats: {
+    partner:  { love:90, trust:90, intimacy:80, suspicion:5, disappointment:5 },
+    danger:   { attraction:0, desire:0, dependence:0, possessiveness:0, jealousy:0 },
+    player:   { stress:10, guilt:5, disguise:50 },
+    hidden:   { exposureRate:5 }
+  },
+  stage: 1,
+  week: 1,
+  actionPoints: 5,
+  eventLog: [],
+  choices: [],
+  narrative: '',
+  flags: {},
+  // Customization
+  styleMode: 'A', // A-F
+  intimacyLevel: 'A', // A-D
+  // Partner personality preset
+  partnerPersona: '1',
+  dangerPersona: '1',
+};
+
+// ═══════════════════════════════════════
+// GAME DATA
+// ═══════════════════════════════════════
+const CAREERS = {
+  A:{label:'普通上班族',desc:'朝九晚五，生活稳定平淡，普通的办公室职员'},
+  B:{label:'设计师',desc:'审美敏锐，生活有格调，经常加班赶项目'},
+  C:{label:'律师',desc:'逻辑缜密，收入优渥，工作时间长但掌控力强'},
+  D:{label:'医生',desc:'救死扶伤，社会地位高，但值班多、压力大'},
+  E:{label:'摄影师',desc:'自由浪漫，生活不规律，经常出差拍摄'},
+  F:{label:'咖啡店老板',desc:'温暖惬意，善于社交，但收入不稳定'},
+  G:{label:'自由职业',desc:'时间自由，收入波动大，生活方式独特'},
+  H:'玩家自定义', I:'AI随机生成'
+};
+
+const RELATIONS = {
+  A:{label:'恋爱半年',desc:'热恋期刚过，开始进入磨合阶段'},
+  B:{label:'恋爱三年',desc:'彼此熟悉，感情深厚但激情渐退'},
+  C:{label:'同居',desc:'朝夕相处，生活习惯在磨合中'},
+  D:{label:'异地恋',desc:'聚少离多，靠视频和消息维系感情'},
+  E:{label:'订婚',desc:'已许下承诺，婚礼在筹备中'},
+  F:{label:'已婚',desc:'已经组建家庭，日常被柴米油盐填满'},
+  G:{label:'已婚有孩子',desc:'家庭责任重大，个人时间被严重压缩'},
+  H:'玩家自定义', I:'AI随机生成'
+};
+
+const DANGER_TYPES = {
+  A:{label:'新同事',desc:'刚入职的新人，年轻、有活力，每天一起工作'},
+  B:{label:'上司',desc:'权威而有魅力，权力不对等带来隐秘吸引力'},
+  C:{label:'前任',desc:'曾经深爱过的人再次出现，旧情未了'},
+  D:{label:'健身教练',desc:'身材出众，肢体接触频繁且正当'},
+  E:{label:'旅行认识的人',desc:'旅途中的浪漫邂逅，来自不同城市'},
+  F:{label:'朋友的对象',desc:'禁忌中的禁忌，背叛的双重打击'},
+  G:{label:'合租室友',desc:'同在一个屋檐下，日常相处滋生情愫'},
+  H:'玩家自定义', I:'AI随机生成'
+};
+
+const STYLES = {
+  A:{label:'现实慢热',desc:'数值变化缓慢，生活感强，需要耐心经营'},
+  B:{label:'禁忌感情',desc:'道德压力极大，每一步都背负沉重代价'},
+  C:{label:'双向拉扯',desc:'双方都主动又克制，你来我往的暧昧博弈'},
+  D:{label:'高压偷情',desc:'风险高、刺激强，翻车概率大幅上升'},
+  E:{label:'修罗场',desc:'多线冲突频繁，现任和危险对象正面交锋'},
+  F:{label:'全随机',desc:'完全交给命运安排'}
+};
+
+const INTIMACY_LEVELS = {
+  A:{label:'纯情感向',desc:'仅暗示，无色情内容'},
+  B:{label:'轻度情欲',desc:'感官暗示+氛围描写，推荐体验'},
+  C:{label:'中度情欲',desc:'详细动作+对话+内心独白'},
+  D:{label:'重度情欲',desc:'高强度、详细描写'}
+};
+
+const PARTNER_PERSONAS = {
+  '1':{label:'温柔体贴型',desc:'怀疑值增长慢，但失望值增长快，翻车后容易心碎'},
+  '2':{label:'敏感多疑型',desc:'怀疑值增长快，容易发现细节'},
+  '3':{label:'强势独立型',desc:'信任高，但一旦爆发后果严重'},
+  '4':{label:'直男/直女型',desc:'感情迟钝，但发现后无法原谅'},
+  '5':{label:'细心观察型',desc:'最危险，喜欢看朋友圈和聊天记录'},
+  '6':{label:'自定义',desc:''}
+};
+
+const DANGER_PERSONAS = {
+  '1':{label:'温柔攻势型',desc:'慢热但持久，擅长情感关怀'},
+  '2':{label:'进攻直球型',desc:'欲望高，行动力强'},
+  '3':{label:'纠缠前任型',desc:'占有欲极强，容易失控'},
+  '4':{label:'禁忌诱惑型',desc:'双方都有顾虑，拉扯感强'},
+  '5':{label:'阳光暧昧型',desc:'表面无害，实际步步为营'},
+  '6':{label:'自定义',desc:''}
+};
+
+// ═══════════════════════════════════════
+// EVENT LIBRARY
+// ═══════════════════════════════════════
+const EVENT_LIBRARY = {
+  1: [ // 第一阶段：稳定生活
+    '一起做饭','节日约会','下班接送','家庭聚会','规划未来',
+    '朋友聚餐','共同旅行计划','生日惊喜','日常聊天','看电影','散步','装修/买房讨论'
+  ],
+  2: [ // 第二阶段：危险接触
+    '深夜加班','雨天共伞','电梯独处','喝酒聊天','顺路送回家',
+    '朋友圈点赞','深夜微信','健身房偶遇','项目合作','出差同行',
+    '酒吧偶遇','借东西','帮忙修电脑','咖啡店偶遇','朋友介绍认识'
+  ],
+  3: [ // 第三阶段：秘密关系
+    '删除聊天记录','改手机密码','偷偷见面','借口加班','谎称出差',
+    '酒店开房','共同好友发现异常','危险对象吃醋闹脾气','送小礼物',
+    '微信视频','车内亲密','临时避险'
+  ],
+  4: [ // 第四阶段：感情失控
+    '危险对象逼迫选择','现任察觉异样','玩家情绪崩溃','深夜争执',
+    '危险对象威胁','现任开始调查','共同朋友劝说','身体出轨','情感出轨','计划私奔'
+  ],
+  5: [ // 第五阶段：真相逼近
+    '手机被看到消息','定位暴露','聊天记录忘删','朋友告密',
+    '现任质问','危险对象公开示爱','酒店被熟人看到','财务异常',
+    '情绪失控争吵','证据链形成'
+  ]
+};
+
+const DAILY_EVENTS = [
+  '现任做了你爱吃的菜',
+  '危险对象朋友圈发和你有关的照片',
+  '共同朋友无意提到对方',
+  '工作压力大想找人倾诉',
+  '收到一条意味不明的消息',
+  '现任突然提议周末出游',
+  '危险对象说梦到你了',
+  '路上偶遇，眼神交错',
+];
+
+// ═══════════════════════════════════════
+// NAMES POOL
+// ═══════════════════════════════════════
+const MALE_NAMES = ['陆衍舟','沈叙白','江屿','顾思远','周牧野','裴时晏','季北辰','许砚舟','萧恒','唐叙'];
+const FEMALE_NAMES = ['苏念晚','林听雪','姜饮溪','顾安然','许清欢','沈绿腰','周晚吟','裴如许','季棠','萧晴'];
+const SURNAMES = ['陆','沈','江','顾','周','裴','季','许','萧','唐','苏','林','姜','许','沈','周'];
+
+function randomName(gender) {
+  const pool = gender === '男' ? MALE_NAMES : FEMALE_NAMES;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+// ═══════════════════════════════════════
+// RENDER FUNCTIONS
+// ═══════════════════════════════════════
+function renderOptions(containerId, data, selectedKey, onSelect, showDesc=true) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  let html = '<div class="options cols2">';
+  for (const [key, val] of Object.entries(data)) {
+    const label = typeof val === 'object' ? val.label : val;
+    const desc = typeof val === 'object' ? (val.desc || '') : '';
+    const sel = key === selectedKey ? ' selected' : '';
+    html += `<button class="opt-btn${sel}" onclick="event.preventDefault();(${onSelect.toString()})('${key}')">
+      <span class="label">${key}. ${label}</span>`;
+    if (showDesc && desc) html += `<span class="desc">${desc}</span>`;
+    html += `</button>`;
+  }
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+function renderProgress(step) {
+  let html = '<div class="progress-steps">';
+  for (let i=1; i<=5; i++) {
+    let cls = i < step ? 'done' : (i === step ? 'current' : '');
+    html += `<div class="progress-dot ${cls}"></div>`;
+  }
+  html += '</div>';
+  return html;
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById('screen-' + id);
+  if (el) el.classList.add('active');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// ═══════════════════════════════════════
+// SETUP SCREENS
+// ═══════════════════════════════════════
+function renderSetup1() {
+  const container = document.getElementById('screen-setup1');
+  container.innerHTML = `
+    ${renderProgress(1)}
+    <div class="card">
+      <h3>Step 1 — 选择你的身份</h3>
+      <div id="setup1-options"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" onclick="nextSetupStep()">下一步 →</button>
+    </div>
+  `;
+  renderOptions('setup1-options', CAREERS, STATE.setup.career, (k) => {
+    STATE.setup.career = k;
+    if (k === 'H') showCustomInput('setup1-options', 'career');
+    if (k === 'I') { STATE.setup.career = 'I'; STATE.playerCareer = randomCareer(); }
+    renderSetup1();
+  });
+}
+
+function renderSetup2() {
+  const container = document.getElementById('screen-setup2');
+  container.innerHTML = `
+    ${renderProgress(2)}
+    <div class="card">
+      <h3>Step 2 — 当前感情状态</h3>
+      <div id="setup2-options"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" onclick="prevSetupStep()">← 上一步</button>
+      <button class="btn primary" onclick="nextSetupStep()">下一步 →</button>
+    </div>
+  `;
+  renderOptions('setup2-options', RELATIONS, STATE.setup.relation, (k) => {
+    STATE.setup.relation = k;
+    if (k === 'H') showCustomInput('setup2-options', 'relation');
+    if (k === 'I') { STATE.setup.relation = 'I'; }
+    renderSetup2();
+  });
+}
+
+function renderSetup3() {
+  const container = document.getElementById('screen-setup3');
+  container.innerHTML = `
+    ${renderProgress(3)}
+    <div class="card">
+      <h3>Step 3 — 危险对象是谁？</h3>
+      <div id="setup3-options"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" onclick="prevSetupStep()">← 上一步</button>
+      <button class="btn primary" onclick="nextSetupStep()">下一步 →</button>
+    </div>
+  `;
+  renderOptions('setup3-options', DANGER_TYPES, STATE.setup.dangerObj, (k) => {
+    STATE.setup.dangerObj = k;
+    if (k === 'H') showCustomInput('setup3-options', 'dangerObj');
+    if (k === 'I') { STATE.setup.dangerObj = 'I'; }
+    renderSetup3();
+  });
+}
+
+function renderSetup4() {
+  const container = document.getElementById('screen-setup4');
+  container.innerHTML = `
+    ${renderProgress(4)}
+    <div class="card">
+      <h3>Step 4 — 选择风格</h3>
+      <div id="setup4-options"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" onclick="prevSetupStep()">← 上一步</button>
+      <button class="btn primary" onclick="nextSetupStep()">下一步 →</button>
+    </div>
+  `;
+  renderOptions('setup4-options', STYLES, STATE.setup.style, (k) => {
+    STATE.setup.style = k;
+    STATE.styleMode = k;
+    if (k === 'F') showCustomInput('setup4-options', 'style');
+    renderSetup4();
+  });
+}
+
+function renderSetup5() {
+  const container = document.getElementById('screen-setup5');
+  container.innerHTML = `
+    ${renderProgress(5)}
+    <div class="card">
+      <h3>Step 5 — 情欲浓度</h3>
+      <div id="setup5-options"></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>现任性格</h3>
+      <div id="partner-persona-options"></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>危险对象性格</h3>
+      <div id="danger-persona-options"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" onclick="prevSetupStep()">← 上一步</button>
+      <button class="btn primary" onclick="finishSetup()">🎬 开始游戏</button>
+    </div>
+  `;
+  renderOptions('setup5-options', INTIMACY_LEVELS, STATE.setup.intimacyLevel, (k) => {
+    STATE.setup.intimacyLevel = k;
+    STATE.intimacyLevel = k;
+    renderSetup5();
+  });
+  renderOptions('partner-persona-options', PARTNER_PERSONAS, STATE.partnerPersona, (k) => {
+    STATE.partnerPersona = k;
+    renderSetup5();
+  }, false);
+  renderOptions('danger-persona-options', DANGER_PERSONAS, STATE.dangerPersona, (k) => {
+    STATE.dangerPersona = k;
+    renderSetup5();
+  }, false);
+}
+
+async function showCustomInput(containerId, field) {
+  const labelMap = { career:'职业', relation:'关系', dangerObj:'危险对象', style:'风格' };
+  const label = `请输入自定义${labelMap[field] || '内容'}:`;
+  const val = await customPrompt(label, '输入后按确定');
+  if (val) {
+    if (field === 'career') STATE.playerCareer = val;
+    if (field === 'relation') STATE.setup.relation = val;
+    if (field === 'dangerObj') STATE.dangerRelation = val;
+    if (field === 'style') STATE.styleMode = val;
+    // Re-render current setup screen
+    window['renderSetup' + STATE.setup.step]();
+  }
+}
+
+function randomCareer() {
+  const keys = ['A','B','C','D','E','F','G'];
+  const k = keys[Math.floor(Math.random() * keys.length)];
+  return CAREERS[k].label;
+}
+
+function nextSetupStep() {
+  const step = STATE.setup.step;
+  if (step < 5) {
+    STATE.setup.step = step + 1;
+    showScreen('setup' + STATE.setup.step);
+    window['renderSetup' + STATE.setup.step]();
+  }
+}
+
+function prevSetupStep() {
+  const step = STATE.setup.step;
+  if (step > 1) {
+    STATE.setup.step = step - 1;
+    showScreen('setup' + STATE.setup.step);
+    window['renderSetup' + STATE.setup.step]();
+  }
+}
+
+// ═══════════════════════════════════════
+// FINISH SETUP → GENERATE INTRO
+// ═══════════════════════════════════════
+function finishSetup() {
+  document.getElementById('contentWarning').style.display = 'block';
+
+  // Generate character details
+  const partnerGender = Math.random() > 0.5 ? '男' : '女';
+  const dangerGender = Math.random() > 0.5 ? '男' : '女';
+
+  STATE.partnerName = randomName(partnerGender);
+  STATE.partnerGender = partnerGender;
+  STATE.partnerPersonality = PARTNER_PERSONAS[STATE.partnerPersona]?.label || '温柔体贴型';
+
+  STATE.dangerName = randomName(dangerGender);
+  STATE.dangerGender = dangerGender;
+  STATE.dangerPersonality = DANGER_PERSONAS[STATE.dangerPersona]?.label || '温柔攻势型';
+
+  if (!STATE.playerCareer) STATE.playerCareer = CAREERS[STATE.setup.career]?.label || '普通上班族';
+
+  const careerLabel = typeof CAREERS[STATE.setup.career] === 'object' ? CAREERS[STATE.setup.career].label : STATE.playerCareer;
+  const relationLabel = typeof RELATIONS[STATE.setup.relation] === 'object' ? RELATIONS[STATE.setup.relation].label : STATE.setup.relation;
+  const dangerLabel = typeof DANGER_TYPES[STATE.setup.dangerObj] === 'object' ? DANGER_TYPES[STATE.setup.dangerObj].label : STATE.setup.dangerObj;
+  STATE.dangerRelation = dangerLabel;
+
+  // Generate intro narrative
+  const intro = generateIntro(careerLabel, relationLabel, dangerLabel);
+  STATE.narrative = intro;
+  STATE.stage = 1;
+  STATE.week = 1;
+  STATE.actionPoints = 5;
+
+  renderGameScreen();
+  showScreen('game');
+  addLog('游戏开始 — 第一阶段：稳定生活');
+}
+
+function generateIntro(career, relation, danger) {
+  const pName = STATE.partnerName;
+  const pPers = STATE.partnerPersonality;
+  const dName = STATE.dangerName;
+  const dPers = STATE.dangerPersonality;
+  const dRel = STATE.dangerRelation;
+  const style = STYLES[STATE.styleMode]?.label || '现实慢热';
+
+  return `
+<span class="stage-tag">第一阶段 · 稳定生活</span>
+
+你是一名${career}，生活在这座城市的节奏里。
+
+你的另一半叫${pName}。${relation}了，彼此已经熟悉到能在沉默中对视一笑。${pPers.includes('温柔') ? 'Ta总是默默记住你说过的每一句话，在你加班到深夜时发来一条"路上小心"。' : pPers.includes('敏感') ? 'Ta敏锐得让你偶尔有些紧张——你换了一款香水，Ta会问是不是同事送的。' : pPers.includes('强势') ? 'Ta事业有成，自信而独立。你爱Ta的坚定，也偶尔感到自己活在Ta的光芒之下。' : pPers.includes('直男') || pPers.includes('直女') ? 'Ta不太会说情话，但会在冬天把你冰凉的手塞进自己口袋里。' : 'Ta细心到可怕——你的朋友圈每一条动态，Ta都记得比你自己还清楚。'}
+
+日子就这样过着，平淡，安稳。
+
+直到${dName}出现。
+
+${dName}是你的${dRel}。${dPers.includes('温柔') ? 'Ta出现的方式很安静。像春天的雨，你还没反应过来，就已经湿透了。' : dPers.includes('进攻') ? 'Ta第一次和你对视，就毫不避讳地笑了笑。那目光太直接，让你下意识移开了眼睛。' : dPers.includes('纠缠') ? '你没想到还会再见到Ta。旧日的记忆像打翻的水，来不及收拾就已经蔓延开来。' : dPers.includes('禁忌') ? '你们之间隔着一层不能说破的东西。每次见面都彬彬有礼，但空气里总有什么在噼啪作响。' : 'Ta笑起来的样子很无害，像只是普通的友好。但你隐约觉得，那双眼睛在说别的东西。'}
+
+你不知道接下来会发生什么。
+
+但你知道——有些事情，已经开始不一样了。
+
+---
+风格：${style} | 情欲浓度：${INTIMACY_LEVELS[STATE.intimacyLevel]?.label || '纯情感向'}
+---
+`;
+}
+
+// ═══════════════════════════════════════
+// GAME SCREEN
+// ═══════════════════════════════════════
+function renderGameScreen() {
+  const container = document.getElementById('screen-game');
+  const s = STATE.stats;
+
+  container.innerHTML = `
+    <!-- Dashboard -->
+    <div class="dashboard">
+      <div class="stat-group">
+        <h4>💝 ${STATE.partnerName}（现任）</h4>
+        ${statRow('爱意值', s.partner.love, 'love')}
+        ${statRow('信任值', s.partner.trust, 'trust')}
+        ${statRow('亲密值', s.partner.intimacy, 'intimacy')}
+        ${statRow('怀疑值', s.partner.suspicion, 'suspicion')}
+        ${statRow('失望值', s.partner.disappointment, 'disappoint')}
+      </div>
+      <div class="stat-group">
+        <h4>🔥 ${STATE.dangerName}（${STATE.dangerRelation}）</h4>
+        ${statRow('心动值', s.danger.attraction, 'love')}
+        ${statRow('欲望值', s.danger.desire, 'desire')}
+        ${statRow('依赖值', s.danger.dependence, 'trust')}
+        ${statRow('占有欲', s.danger.possessiveness, 'desire')}
+        ${statRow('嫉妒值', s.danger.jealousy, 'desire')}
+      </div>
+      <div class="stat-group">
+        <h4>🎭 玩家状态</h4>
+        ${statRow('压力值', s.player.stress, 'stress')}
+        ${statRow('愧疚值', s.player.guilt, 'guilt')}
+        ${statRow('伪装值', s.player.disguise, 'trust')}
+        ${statRow('翻车率', s.hidden.exposureRate, 'disappoint')}
+        ${statRow2('阶段', `第${STATE.stage}阶段`)}
+        ${statRow2('周数', `第${STATE.week}周`)}
+        ${statRow2('行动点', `${STATE.actionPoints}/5`)}
+      </div>
+    </div>
+
+    <!-- Suspicion warnings -->
+    ${renderSuspicionWarnings()}
+
+    <!-- Narrative -->
+    <div class="narrative">${STATE.narrative}</div>
+
+    <!-- Choices -->
+    <div id="choice-panel" class="card choice-panel">
+      <h3>📋 本周行动</h3>
+      <div id="current-choices" class="options"></div>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="btn-row">
+      <button class="btn" onclick="advanceWeek()">⏭ 推进到下一周</button>
+      <button class="btn" onclick="openSaveModal()">💾 存档</button>
+      <button class="btn" onclick="triggerSocialEvent()">📱 查看手机</button>
+    </div>
+
+    <!-- Event Log -->
+    <div class="card" style="margin-top:20px">
+      <h3>📜 事件记录</h3>
+      <div class="event-log" id="event-log">
+        ${STATE.eventLog.slice().reverse().map(e =>
+          `<div class="event-item"><span class="week">W${e.week}</span>${e.text}</div>`
+        ).join('')}
+      </div>
+    </div>
+  `;
+
+  generateChoices();
+  checkThresholds();
+}
+
+function statRow(name, val, cls) {
+  return `<div>
+    <div class="stat-row"><span class="name">${name}</span><span class="val">${val}</span></div>
+    <div class="stat-bar"><div class="fill ${cls}" style="width:${val}%"></div></div>
+  </div>`;
+}
+
+function statRow2(name, val) {
+  return `<div class="stat-row"><span class="name">${name}</span><span class="val">${val}</span></div>`;
+}
+
+function renderSuspicionWarnings() {
+  const susp = STATE.stats.partner.suspicion;
+  let warning = '';
+  if (susp >= 90) warning = '⚠️ 现任几乎已经确定你在撒谎……';
+  else if (susp >= 70) warning = '⚠️ 现任开始质问你了';
+  else if (susp >= 50) warning = '⚠️ 现任在偷偷查看你的手机';
+  else if (susp >= 30) warning = '⚠️ 现任开始试探你';
+  if (warning) return `<div class="warning">${warning}</div>`;
+  return '';
+}
+
+// ═══════════════════════════════════════
+// CHOICE GENERATION
+// ═══════════════════════════════════════
+function generateChoices() {
+  const stage = STATE.stage;
+  const container = document.getElementById('current-choices');
+  if (!container) return;
+
+  let choices = [];
+
+  if (STATE.actionPoints <= 0) {
+    container.innerHTML = '<p style="color:var(--text-dim);text-align:center">本周行动点已用完，请推进到下一周</p>';
+    return;
+  }
+
+  // Generate contextual choices based on stage
+  switch(stage) {
+    case 1:
+      choices = [
+        {key:'A', text:'下班后和现任一起做饭', effect:'partner.intimacy +5, partner.love +3'},
+        {key:'B', text:'和现任讨论未来计划', effect:'partner.trust +5, partner.love +3'},
+        {key:'C', text:'独自加班到很晚', effect:'danger event trigger, player.stress +5'},
+        {key:'D', text:'回复危险对象发来的消息', effect:'danger.attraction +5, partner.suspicion +2'},
+        {key:'E', text:'去健身房/咖啡店放松', effect:'random encounter possible'},
+        {key:'F', text:'（自定义行动）', effect:'free input'},
+      ];
+      break;
+    case 2:
+      choices = [
+        {key:'A', text:'和危险对象一起吃午饭', effect:'danger.attraction +8, partner.suspicion +3'},
+        {key:'B', text:'加班时危险对象给你带了咖啡', effect:'danger.attraction +5, danger.desire +3'},
+        {key:'C', text:'回家陪现任', effect:'partner.love +5, partner.intimacy +3'},
+        {key:'D', text:'深夜回复危险对象的"安慰"消息', effect:'danger.attraction +8, danger.desire +6, danger.possessiveness +5, player.guilt +12'},
+        {key:'E', text:'删除和危险对象的聊天记录', effect:'player.disguise +5, player.guilt +5'},
+        {key:'F', text:'（自定义行动）', effect:'free input'},
+      ];
+      break;
+    case 3:
+      choices = [
+        {key:'A', text:'借口加班，和危险对象见面', effect:'danger.attraction +10, danger.desire +8, partner.suspicion +5'},
+        {key:'B', text:'危险对象来你家借东西', effect:'danger.attraction +8, partner.suspicion +8'},
+        {key:'C', text:'和现任度过温馨周末', effect:'partner.love +8, partner.trust +5, player.guilt -5'},
+        {key:'D', text:'和危险对象在车里独处', effect:'danger.desire +12, danger.possessiveness +8'},
+        {key:'E', text:'谎称出差', effect:'danger.attraction +15, partner.suspicion +10, player.disguise -5'},
+        {key:'F', text:'（自定义行动）', effect:'free input'},
+      ];
+      break;
+    case 4:
+      choices = [
+        {key:'A', text:'危险对象逼迫你做选择', effect:'danger.possessiveness +15, player.stress +20'},
+        {key:'B', text:'和现任坦诚对话（部分）', effect:'partner.suspicion +10, partner.trust -10'},
+        {key:'C', text:'情绪崩溃，找人倾诉', effect:'player.stress -10, player.guilt +10'},
+        {key:'D', text:'继续维持两面', effect:'player.stress +15, player.disguise -5'},
+        {key:'E', text:'试图和危险对象拉开距离', effect:'danger.jealousy +15, danger.possessiveness +10'},
+        {key:'F', text:'（自定义行动）', effect:'free input'},
+      ];
+      break;
+    case 5:
+      choices = [
+        {key:'A', text:'面对现任的质问', effect:'partner.suspicion +20, partner.trust -15'},
+        {key:'B', text:'试图解释和挽回', effect:'partner.trust -10, partner.love -10'},
+        {key:'C', text:'和危险对象商量对策', effect:'danger.attraction +5, player.stress -5'},
+        {key:'D', text:'删除所有证据', effect:'player.disguise +10, player.stress +10'},
+        {key:'E', text:'主动坦白', effect:'trigger ending'},
+        {key:'F', text:'（自定义行动）', effect:'free input'},
+      ];
+      break;
+    default:
+      choices = [
+        {key:'A', text:'面对结局', effect:'trigger ending'},
+        {key:'B', text:'试图挽回', effect:'partner.love -5'},
+        {key:'C', text:'放手离开', effect:'trigger ending'},
+      ];
+  }
+
+  // Add random daily event
+  if (Math.random() < 0.4) {
+    const randEvent = DAILY_EVENTS[Math.floor(Math.random() * DAILY_EVENTS.length)];
+    choices.push({key:'R', text:`【随机】${randEvent}`, effect:'随机数值变化'});
+  }
+
+  STATE.choices = choices;
+
+  let html = '';
+  choices.forEach((c, i) => {
+    html += `<button class="opt-btn" onclick="makeChoice(${i})">
+      <span class="key">${c.key}.</span> ${c.text}
+      <span style="color:var(--text-dim);font-size:.75em;margin-left:8px">${c.effect ? '→ ' + c.effect : ''}</span>
+    </button>`;
+  });
+  container.innerHTML = html;
+}
+
+// ═══════════════════════════════════════
+// MAKE CHOICE
+// ═══════════════════════════════════════
+async function makeChoice(index) {
+  const choice = STATE.choices[index];
+  if (!choice) return;
+
+  STATE.actionPoints--;
+  STATE.eventLog.push({week:STATE.week, text:choice.text});
+
+  // Apply effects (may be async for custom actions)
+  await applyChoiceEffects(choice.key, choice.text);
+
+  // Check if we should advance stage
+  checkStageProgression();
+
+  // Check thresholds
+  checkThresholds();
+
+  // Check ending conditions
+  if (checkEndingConditions()) return;
+
+  // Render updated game
+  renderGameScreen();
+
+  // Auto-advance week if no action points
+  if (STATE.actionPoints <= 0) {
+    setTimeout(() => {
+      const el = document.getElementById('current-choices');
+      if (el) el.innerHTML =
+        '<p style="color:var(--accent2);text-align:center">本周行动点已用完。点击"推进到下一周"继续。</p>';
+    }, 500);
+  }
+}
+
+async function applyChoiceEffects(key, text) {
+  const s = STATE.stats;
+  const r = Math.random();
+
+  // Handle custom action (F) first — it needs async prompt
+  if (key === 'F') {
+    const customText = await customPrompt('描述你的行动：', '例如：给Ta发了一条消息...');
+    if (customText) {
+      STATE.eventLog[STATE.eventLog.length-1].text = '【自定义】' + customText;
+      s.player.stress = clamp(s.player.stress + (r > 0.5 ? 5 : -5));
+    }
+  } else if (key === 'R') {
+    applyDailyEvent(text);
+  } else {
+    switch(key) {
+      case 'A':
+        if (STATE.stage <= 2) {
+          s.partner.intimacy = clamp(s.partner.intimacy + 5);
+          s.partner.love = clamp(s.partner.love + 3);
+          if (STATE.stage >= 2) s.partner.suspicion = clamp(s.partner.suspicion - 2);
+        } else if (STATE.stage === 3) {
+          s.danger.attraction = clamp(s.danger.attraction + 10);
+          s.danger.desire = clamp(s.danger.desire + 8);
+          s.partner.suspicion = clamp(s.partner.suspicion + 5);
+          s.player.guilt = clamp(s.player.guilt + 8);
+          s.player.stress = clamp(s.player.stress + 5);
+        } else if (STATE.stage === 4) {
+          s.danger.possessiveness = clamp(s.danger.possessiveness + 15);
+          s.player.stress = clamp(s.player.stress + 20);
+          s.player.guilt = clamp(s.player.guilt + 10);
+        } else if (STATE.stage === 5) {
+          s.partner.suspicion = clamp(s.partner.suspicion + 20);
+          s.partner.trust = clamp(s.partner.trust - 15);
+          s.player.guilt = clamp(s.player.guilt + 15);
+        }
+        break;
+      case 'B':
+        if (STATE.stage <= 2) {
+          s.partner.trust = clamp(s.partner.trust + 5);
+          s.partner.love = clamp(s.partner.love + 3);
+        } else if (STATE.stage === 2 || STATE.stage === 3) {
+          s.danger.attraction = clamp(s.danger.attraction + 8);
+          s.danger.desire = clamp(s.danger.desire + 5);
+          s.partner.suspicion = clamp(s.partner.suspicion + 3);
+          s.player.guilt = clamp(s.player.guilt + 5);
+        } else if (STATE.stage >= 4) {
+          s.partner.trust = clamp(s.partner.trust - 10);
+          s.partner.love = clamp(s.partner.love - 10);
+          s.player.guilt = clamp(s.player.guilt + 10);
+        }
+        break;
+      case 'C':
+        if (STATE.stage <= 3) {
+          s.partner.love = clamp(s.partner.love + 5);
+          s.partner.intimacy = clamp(s.partner.intimacy + 3);
+          s.player.guilt = clamp(s.player.guilt - 5);
+        } else if (STATE.stage >= 4) {
+          s.partner.suspicion = clamp(s.partner.suspicion + 10);
+          s.partner.trust = clamp(s.partner.trust - 10);
+          s.player.stress = clamp(s.player.stress - 10);
+          s.player.guilt = clamp(s.player.guilt + 10);
+        }
+        break;
+      case 'D':
+        if (STATE.stage <= 2) {
+          s.danger.attraction = clamp(s.danger.attraction + 5);
+          s.partner.suspicion = clamp(s.partner.suspicion + 3);
+          s.player.guilt = clamp(s.player.guilt + 5);
+        } else if (STATE.stage === 3) {
+          s.danger.desire = clamp(s.danger.desire + 12);
+          s.danger.possessiveness = clamp(s.danger.possessiveness + 8);
+          s.player.guilt = clamp(s.player.guilt + 10);
+          s.player.stress = clamp(s.player.stress + 8);
+        } else if (STATE.stage >= 4) {
+          s.player.stress = clamp(s.player.stress + 15);
+          s.player.disguise = clamp(s.player.disguise - 5);
+          s.partner.suspicion = clamp(s.partner.suspicion + 8);
+        }
+        break;
+      case 'E':
+        if (STATE.stage <= 2) {
+          s.player.disguise = clamp(s.player.disguise + 5);
+          s.player.guilt = clamp(s.player.guilt + 5);
+          s.player.stress = clamp(s.player.stress + 5);
+        } else if (STATE.stage === 3) {
+          s.danger.attraction = clamp(s.danger.attraction + 15);
+          s.partner.suspicion = clamp(s.partner.suspicion + 10);
+          s.player.disguise = clamp(s.player.disguise - 5);
+          s.player.guilt = clamp(s.player.guilt + 15);
+        } else if (STATE.stage >= 4) {
+          s.danger.jealousy = clamp(s.danger.jealousy + 15);
+          s.danger.possessiveness = clamp(s.danger.possessiveness + 10);
+          s.player.guilt = clamp(s.player.guilt + 10);
+        }
+        break;
+    }
+  }
+
+  // Update hidden exposure rate
+  s.hidden.exposureRate = clamp(Math.floor(
+    (s.partner.suspicion * 0.4) + (s.player.guilt * 0.2) + (s.danger.possessiveness * 0.2) +
+    ((100 - s.player.disguise) * 0.2)
+  ));
+
+  // Relationship degradation over time
+  if (STATE.stage >= 3) {
+    s.partner.love = clamp(s.partner.love - Math.floor(Math.random() * 3));
+    s.partner.intimacy = clamp(s.partner.intimacy - Math.floor(Math.random() * 2));
+  }
+}
+
+function applyDailyEvent(text) {
+  const s = STATE.stats;
+  if (text.includes('现任')) {
+    s.partner.love = clamp(s.partner.love + 3);
+    s.player.guilt = clamp(s.player.guilt + 5);
+  } else if (text.includes('危险对象')) {
+    s.danger.attraction = clamp(s.danger.attraction + 5);
+  } else {
+    s.player.stress = clamp(s.player.stress + 3);
+  }
+}
+
+function clamp(v, min=0, max=100) {
+  return Math.max(min, Math.min(max, v));
+}
+
+// ═══════════════════════════════════════
+// STAGE PROGRESSION
+// ═══════════════════════════════════════
+function checkStageProgression() {
+  const s = STATE.stats;
+  const oldStage = STATE.stage;
+
+  if (STATE.stage === 1 && s.danger.attraction >= 30) {
+    STATE.stage = 2;
+    addLog('⚠ 进入第二阶段：危险接触');
+    STATE.narrative = generateStageTransition(2);
+  } else if (STATE.stage === 2 && (s.danger.attraction >= 50 || s.danger.desire >= 40)) {
+    STATE.stage = 3;
+    addLog('⚠ 进入第三阶段：秘密关系');
+    STATE.narrative = generateStageTransition(3);
+  } else if (STATE.stage === 3 && (s.danger.attraction >= 70 || s.partner.suspicion >= 50)) {
+    STATE.stage = 4;
+    addLog('⚠ 进入第四阶段：感情失控');
+    STATE.narrative = generateStageTransition(4);
+  } else if (STATE.stage === 4 && (s.partner.suspicion >= 70 || s.danger.possessiveness >= 80)) {
+    STATE.stage = 5;
+    addLog('⚠ 进入第五阶段：真相逼近');
+    STATE.narrative = generateStageTransition(5);
+  } else if (STATE.stage === 5 && (s.partner.suspicion >= 95 || s.hidden.exposureRate >= 90)) {
+    STATE.stage = 6;
+    addLog('⚠ 进入第六阶段：结局');
+    STATE.narrative = generateStageTransition(6);
+  }
+}
+
+function generateStageTransition(stage) {
+  const pName = STATE.partnerName;
+  const dName = STATE.dangerName;
+
+  const transitions = {
+    2: `<span class="stage-tag">第二阶段 · 危险接触</span>
+
+和${dName}的接触变得频繁起来。一开始只是工作上的交集，后来变成了偶尔的午饭，再后来……
+
+你开始下意识地在人群中寻找Ta的身影。
+
+你也开始更频繁地看手机——既期待某个名字出现，又害怕被${pName}看见。
+
+有些事情，正在悄悄越界。`,
+
+    3: `<span class="stage-tag">第三阶段 · 秘密关系</span>
+
+你已经无法否认了。每次和${dName}独处，空气都像是被抽走了氧气。
+
+你学会了删除聊天记录，学会了在回答"今晚和谁在一起"时面不改色。
+
+但你也学会了失眠。
+
+${pName}似乎察觉到了什么。Ta看你的眼神里，多了一丝你不敢读懂的东西。`,
+
+    4: `<span class="stage-tag">第四阶段 · 感情失控</span>
+
+纸包不住火了。
+
+${dName}不再满足于偷偷见面，Ta想要更多——更多时间，更多承诺，更多你。
+
+而${pName}的沉默越来越重。Ta不吵不闹，只是看你的眼神越来越远。
+
+你被困在两个人之间，感觉快要窒息。`,
+
+    5: `<span class="stage-tag">第五阶段 · 真相逼近</span>
+
+真相像一列失控的火车，你站在铁轨中间，不知道该往哪边跑。
+
+每一条消息都可能是导火索。每一次出门都可能是最后一次"正常"的告别。
+
+你知道——游戏快要结束了。`,
+
+    6: `<span class="stage-tag">第六阶段 · 结局</span>
+
+是时候面对了。
+
+所有的谎言、所有的妥协、所有的"就这一次"，都在此刻汇聚成你必须回答的那个问题——
+
+你，到底想要什么？`
+  };
+
+  return transitions[stage] || '';
+}
+
+// ═══════════════════════════════════════
+// THRESHOLD CHECKS
+// ═══════════════════════════════════════
+function checkThresholds() {
+  const s = STATE.stats;
+
+  // Partner suspicion triggers
+  if (s.partner.suspicion >= 30 && !STATE.flags.suspicion30) {
+    STATE.flags.suspicion30 = true;
+    STATE.narrative += `\n\n${STATE.partnerName}最近看你的眼神有些不一样了。Ta开始问一些看似随意的问题——"今天加班到这么晚啊？""这件新衬衫是谁推荐的？"\n\n你知道，试探已经开始了。`;
+  }
+  if (s.partner.suspicion >= 50 && !STATE.flags.suspicion50) {
+    STATE.flags.suspicion50 = true;
+    STATE.narrative += `\n\n你从浴室出来，看到${STATE.partnerName}手里拿着你的手机。Ta立刻放下，笑着说"我就是看个时间"。\n\n但你注意到屏幕亮着，微信的界面还没来得及关。`;
+  }
+  if (s.partner.suspicion >= 70 && !STATE.flags.suspicion70) {
+    STATE.flags.suspicion70 = true;
+    STATE.narrative += `\n\n"你和${STATE.dangerName}到底是什么关系？"\n\n${STATE.partnerName}站在你面前，眼眶发红。这不是试探，这是质问。`;
+  }
+  if (s.partner.suspicion >= 90 && !STATE.flags.suspicion90) {
+    STATE.flags.suspicion90 = true;
+    STATE.narrative += `\n\n${STATE.partnerName}找到证据了。你看着Ta手里那张酒店发票，脑子里一片空白。`;
+  }
+
+  // Danger possessiveness triggers
+  if (s.danger.possessiveness >= 75 && !STATE.flags.possessive75) {
+    STATE.flags.possessive75 = true;
+    STATE.narrative += `\n\n${STATE.dangerName}开始追问了。\n\n"你到底打算什么时候和Ta说？""为什么周末不能见我？""你是不是根本不爱我？"\n\n你的手机震个不停。`;
+  }
+
+  // Player guilt triggers
+  if (s.player.guilt >= 70 && !STATE.flags.guilt70) {
+    STATE.flags.guilt70 = true;
+    STATE.narrative += `\n\n你开始失眠了。\n\n凌晨三点，你躺在床上，听着${STATE.partnerName}均匀的呼吸声，脑子里却在想另一个人的温度。\n\n恶心。你在心里骂自己。`;
+  }
+
+  // Player stress triggers
+  if (s.player.stress >= 80 && !STATE.flags.stress80) {
+    STATE.flags.stress80 = true;
+    STATE.narrative += `\n\n你的身体开始抗议了。偏头痛、胃痛、失眠——医生说你是压力太大。\n\n但你知道，这不是工作的问题。`;
+  }
+}
+
+// ═══════════════════════════════════════
+// ENDING CHECK
+// ═══════════════════════════════════════
+function checkEndingConditions() {
+  const s = STATE.stats;
+
+  // HE1: Voluntary confession + high guilt + partner love still > 60
+  if (s.partner.suspicion >= 90 && s.player.guilt >= 70 && s.partner.love >= 60) {
+    triggerEnding('HE1');
+    return true;
+  }
+
+  // BE1: Complete exposure
+  if (s.partner.suspicion >= 100 || s.partner.disappointment >= 100) {
+    triggerEnding('BE1');
+    return true;
+  }
+
+  // BE4: Danger object goes crazy
+  if (s.danger.possessiveness >= 100 || s.danger.jealousy >= 100) {
+    triggerEnding('BE4');
+    return true;
+  }
+
+  // BE2: Lose both
+  if (s.partner.love <= 0 && s.danger.attraction <= 0) {
+    triggerEnding('BE2');
+    return true;
+  }
+
+  // Hidden: Everyone leaves
+  if (s.partner.love <= 0 && s.partner.trust <= 0 && s.danger.attraction <= 0 && s.player.guilt >= 90) {
+    triggerEnding('EVERYONE_LEAVES');
+    return true;
+  }
+
+  return false;
+}
+
+function triggerEnding(type) {
+  const endings = {
+    HE1: {
+      title: 'HE1 · 主动坦白 → 共同修复',
+      text: `你终于开口了。\n\n那些堵在喉咙里的话，像石头一样一颗一颗砸在地上。\n\n${STATE.partnerName}沉默了很久。久到你以为世界已经结束了。\n\n然后Ta说："我需要时间。"\n\n不是"分手"。不是"滚"。\n\n是"我需要时间"。\n\n你抬起头，看到Ta眼里的泪——但那双眼睛没有完全关上。\n\n修复是一条很长的路。但至少，你们还在同一条路上。`
+    },
+    BE1: {
+      title: 'BE1 · 彻底翻车 → 分手',
+      text: `一切都结束了。\n\n${STATE.partnerName}站在门口，手里拎着行李箱。没有哭，没有吵。\n\n"我以为我了解你。"\n\n门关上的声音很轻。但是回音在你心里响了很久。\n\n你拿起手机，看到${STATE.dangerName}发来的消息——但突然之间，你什么都不想回了。`
+    },
+    BE4: {
+      title: 'BE4 · 危险对象黑化报复',
+      text: `你低估了${STATE.dangerName}。\n\n当你试图回到正常生活时，Ta把你们的聊天记录发给了${STATE.partnerName}。\n\n然后发给了你的同事。\n\n然后发在了朋友圈。\n\n一夜之间，你的世界塌了。`
+    },
+    BE2: {
+      title: 'BE2 · 鱼死网破',
+      text: `你失去了所有人。\n\n${STATE.partnerName}走了，带着对你全部的失望。\n\n${STATE.dangerName}也走了——Ta说"我受够了你永远在犹豫"。\n\n你一个人坐在空荡荡的房间里，发现手机通讯录里竟然没有人可以打给。`
+    },
+    EVERYONE_LEAVES: {
+      title: '隐藏结局 · 所有人离开',
+      text: `这是最残忍的结局。\n\n你伤害了每一个爱你的人，包括你自己。\n\n朋友不再联系。爱人转身离去。危险对象也在愤怒中消失。\n\n你对着镜子，想问那个人"你后悔吗"——但你已经不认识镜子里的自己了。`
+    }
+  };
+
+  const ending = endings[type] || endings.BE1;
+  STATE.narrative = ending.text;
+
+  const container = document.getElementById('screen-ending');
+  container.innerHTML = `
+    <div class="ending-screen">
+      <h2>${ending.title}</h2>
+      <div class="narrative">${ending.text}</div>
+      <div style="margin-top:20px; color:var(--text-dim)">
+        ── 最终数值 ──<br>
+        ${STATE.partnerName} 爱意: ${STATE.stats.partner.love} | 信任: ${STATE.stats.partner.trust}<br>
+        ${STATE.dangerName} 心动: ${STATE.stats.danger.attraction} | 占有欲: ${STATE.stats.danger.possessiveness}<br>
+        玩家 愧疚: ${STATE.stats.player.guilt} | 压力: ${STATE.stats.player.stress}
+      </div>
+      <div class="btn-row" style="margin-top:24px">
+        <button class="btn primary" onclick="resetGame()">🔄 重新开始</button>
+      </div>
+    </div>
+  `;
+  showScreen('ending');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// ═══════════════════════════════════════
+// WEEK ADVANCEMENT
+// ═══════════════════════════════════════
+function advanceWeek() {
+  STATE.week++;
+  STATE.actionPoints = 5;
+
+  // Decay effects
+  const s = STATE.stats;
+  if (STATE.stage >= 3) {
+    s.partner.love = clamp(s.partner.love - 2);
+    s.partner.intimacy = clamp(s.partner.intimacy - 2);
+    s.danger.attraction = clamp(s.danger.attraction + 2);
+    s.player.guilt = clamp(s.player.guilt + 3);
+    s.player.stress = clamp(s.player.stress + 3);
+  }
+
+  // Check if we should progress stage
+  checkStageProgression();
+  checkEndingConditions();
+
+  addLog(`📅 进入第 ${STATE.week} 周`);
+  renderGameScreen();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// ═══════════════════════════════════════
+// SOCIAL EVENTS
+// ═══════════════════════════════════════
+function triggerSocialEvent() {
+  const r = Math.random();
+  let content = '';
+
+  if (r < 0.33) {
+    // WeChat message
+    const lateNight = STATE.stage >= 2 && Math.random() > 0.5;
+    const time = lateNight ? '00:47' : '21:15';
+    content = `
+      <div class="social-post" style="border-left-color:var(--green)">
+        <div class="author">📱 微信 — ${STATE.dangerName}</div>
+        <div class="time">${time}</div>
+        <div class="chat-msg from-other">
+          <div class="sender">${STATE.dangerName}</div>
+          睡了吗？
+        </div>
+        <div class="chat-msg from-other">
+          <div class="sender">${STATE.dangerName}</div>
+          ${lateNight ? '今天他来接你了。我有点嫉妒。' : '今天看到你了。你穿那件衣服很好看。'}
+        </div>
+        <div style="margin-top:12px;font-size:.85em;color:var(--text-dim)">
+          A. 解释 &nbsp; B. 安慰 &nbsp; C. 转移话题 &nbsp; D. 不回复 &nbsp; E. 自定义回复
+        </div>
+      </div>`;
+  } else if (r < 0.66) {
+    // Moments/朋友圈
+    content = `
+      <div class="social-post">
+        <div class="author">💬 朋友圈 — ${STATE.partnerName}</div>
+        <div class="time">22:11</div>
+        <div class="content">今天终于把计划中的旅行订好了。期待和你一起看海 🌊</div>
+        <div style="color:var(--text-dim);font-size:.75em">配图：两张机票</div>
+        <div class="reactions">
+          <span>❤️ 158</span>
+          <span>💬 朋友：羡慕。</span>
+          <span>💬 朋友：结婚是不是快了？</span>
+        </div>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);color:var(--text-dim)">
+          ${STATE.dangerName} 点赞了。但没有评论。
+        </div>
+      </div>`;
+  } else {
+    // Phone call
+    content = `
+      <div class="social-post" style="border-left-color:var(--danger)">
+        <div class="author">📞 来电 — ${STATE.stage >= 3 ? STATE.dangerName : STATE.partnerName}</div>
+        <div class="time">23:30</div>
+        <div class="content">
+          ${STATE.stage >= 3
+            ? `深夜，${STATE.dangerName}打来了电话。声音很低，像是喝了酒。\n\n"你睡了吗？我就是……想听听你的声音。"`
+            : `${STATE.partnerName}打来电话查岗。\n\n"还在加班？我给你发了消息你没回。"`
+          }
+        </div>
+        <div style="margin-top:12px;font-size:.85em;color:var(--text-dim)">
+          A. 接听 &nbsp; B. 挂断 &nbsp; C. 回复消息解释 &nbsp; D. 假装没看到
+        </div>
+      </div>`;
+  }
+
+  STATE.narrative += '\n\n' + content;
+  STATE.stats.player.stress = clamp(STATE.stats.player.stress + 5);
+  renderGameScreen();
+}
+
+// ═══════════════════════════════════════
+// SAVE / LOAD
+// ═══════════════════════════════════════
+function openSaveModal() {
+  const container = document.getElementById('saveSlots');
+  let html = '';
+  for (let i = 1; i <= 5; i++) {
+    const saved = localStorage.getItem(`danger_relationship_save_${i}`);
+    const info = saved ? JSON.parse(saved) : null;
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:8px;background:var(--surface2);border-radius:8px">
+      <span>存档 ${i}: ${info ? `第${info.week}周 · 第${info.stage}阶段 · ${info.partnerName}` : '（空）'}</span>
+      <div style="display:flex;gap:8px">
+        <button class="btn" style="padding:6px 14px;font-size:.8em" onclick="saveGame(${i});closeModal('modal-save')">💾 存</button>
+        ${info ? `<button class="btn" style="padding:6px 14px;font-size:.8em" onclick="loadGame(${i});closeModal('modal-save')">📂 读</button>` : ''}
+        ${info ? `<button class="btn" style="padding:6px 14px;font-size:.8em;border-color:var(--danger);color:var(--danger)" onclick="deleteSave(${i})">🗑</button>` : ''}
+      </div>
+    </div>`;
+  }
+  container.innerHTML = html;
+  document.getElementById('modal-save').classList.add('show');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+function saveGame(slot) {
+  const data = {
+    week: STATE.week,
+    stage: STATE.stage,
+    stats: JSON.parse(JSON.stringify(STATE.stats)),
+    partnerName: STATE.partnerName,
+    partnerPersonality: STATE.partnerPersonality,
+    dangerName: STATE.dangerName,
+    dangerPersonality: STATE.dangerPersonality,
+    dangerRelation: STATE.dangerRelation,
+    playerCareer: STATE.playerCareer,
+    flags: JSON.parse(JSON.stringify(STATE.flags)),
+    eventLog: STATE.eventLog.slice(-20),
+    styleMode: STATE.styleMode,
+    intimacyLevel: STATE.intimacyLevel,
+    setup: STATE.setup,
+  };
+  localStorage.setItem(`danger_relationship_save_${slot}`, JSON.stringify(data));
+  alert(`已保存到存档 ${slot}`);
+}
+
+function loadGame(slot) {
+  const data = JSON.parse(localStorage.getItem(`danger_relationship_save_${slot}`));
+  if (!data) return alert('存档为空');
+
+  STATE.week = data.week;
+  STATE.stage = data.stage;
+  STATE.stats = data.stats;
+  STATE.partnerName = data.partnerName;
+  STATE.partnerPersonality = data.partnerPersonality;
+  STATE.dangerName = data.dangerName;
+  STATE.dangerPersonality = data.dangerPersonality;
+  STATE.dangerRelation = data.dangerRelation;
+  STATE.playerCareer = data.playerCareer;
+  STATE.flags = data.flags || {};
+  STATE.eventLog = data.eventLog || [];
+  STATE.styleMode = data.styleMode;
+  STATE.intimacyLevel = data.intimacyLevel;
+  STATE.setup = data.setup;
+  STATE.actionPoints = 5;
+
+  showScreen('game');
+  renderGameScreen();
+  addLog('📂 已读取存档');
+}
+
+function deleteSave(slot) {
+  localStorage.removeItem(`danger_relationship_save_${slot}`);
+  openSaveModal();
+}
+
+// ═══════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════
+function addLog(text) {
+  STATE.eventLog.push({week:STATE.week, text});
+}
+
+// ═══════════════════════════════════════
+// CUSTOM PROMPT (mobile-friendly, replaces prompt())
+// ═══════════════════════════════════════
+let _promptResolve = null;
+
+function customPrompt(label, placeholder) {
+  return new Promise((resolve) => {
+    _promptResolve = resolve;
+    document.getElementById('prompt-label').textContent = label;
+    document.getElementById('prompt-input').placeholder = placeholder || '';
+    document.getElementById('prompt-input').value = '';
+    document.getElementById('prompt-overlay').classList.add('show');
+    setTimeout(() => document.getElementById('prompt-input').focus(), 100);
+  });
+}
+
+function submitPrompt() {
+  const val = document.getElementById('prompt-input').value.trim();
+  document.getElementById('prompt-overlay').classList.remove('show');
+  if (_promptResolve) { _promptResolve(val); _promptResolve = null; }
+}
+
+function cancelPrompt() {
+  document.getElementById('prompt-overlay').classList.remove('show');
+  if (_promptResolve) { _promptResolve(null); _promptResolve = null; }
+}
+
+// Enter key submits the prompt
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && document.getElementById('prompt-overlay').classList.contains('show')) {
+    e.preventDefault();
+    submitPrompt();
+  }
+});
+
+function resetGame() {
+  // Reset state
+  STATE.setup = { step:1, career:'', relation:'', dangerObj:'', style:'', intimacyLevel:'' };
+  STATE.stats = {
+    partner:  { love:90, trust:90, intimacy:80, suspicion:5, disappointment:5 },
+    danger:   { attraction:0, desire:0, dependence:0, possessiveness:0, jealousy:0 },
+    player:   { stress:10, guilt:5, disguise:50 },
+    hidden:   { exposureRate:5 }
+  };
+  STATE.stage = 1;
+  STATE.week = 1;
+  STATE.actionPoints = 5;
+  STATE.eventLog = [];
+  STATE.narrative = '';
+  STATE.flags = {};
+  STATE.partnerPersona = '1';
+  STATE.dangerPersona = '1';
+
+  document.getElementById('contentWarning').style.display = 'none';
+  STATE.setup.step = 1;
+  renderSetup1();
+  showScreen('setup1');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// ═══════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════
+renderSetup1();
+showScreen('setup1');
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-overlay.show').forEach(m => m.classList.remove('show'));
+  }
+});
+
+console.log('🖤 危险关系模拟器 已就绪');
+console.log('忠诚 · 欲望 · 谎言 · 选择');
+console.log('── 所有角色默认成年。故事发生在现代都市。');
+</script>
+</body>
+</html>
